@@ -138,8 +138,8 @@
     <div class="row" id="pillowRow"><label for="pillow">Pillow</label><select id="pillow"></select></div>
 
     <div class="btns field-gap">
-      <button class="btn-accent" id="randomBtn">🎲 Randomize all</button>
-      <button class="btn-ghost" id="resetBtn">Reset locks</button>
+      <button class="btn-accent" id="randomBtn" title="Reroll every field set to 'Any' (keeps any fields you've locked)">🎲 Randomize all</button>
+      <button class="btn-ghost" id="resetBtn" title="Clear all locked fields back to 'Any' (keeps the current character)">Reset locks</button>
     </div>
   </section>
 
@@ -354,9 +354,13 @@ function syncConditionalRows(){
   $("customSceneRow").classList.toggle("hidden", bgVal !== "custom");
   $("pillowRow").classList.toggle("hidden", !indoorSelected);
 }
+const LOCK_FIELDS = ["skin","hair","facialHair","expression","clothing","hoodieColor","background","couchColor","pillow"];
+function anyLocked(){
+  return LOCK_FIELDS.some(id => $(id).value !== ANY) || $("customScene").value.trim() !== "";
+}
 function updateLockStyles(){
-  ["skin","hair","facialHair","expression","clothing","hoodieColor","background","couchColor","pillow"]
-    .forEach(id => $(id).classList.toggle("locked", $(id).value !== ANY));
+  LOCK_FIELDS.forEach(id => $(id).classList.toggle("locked", $(id).value !== ANY));
+  $("resetBtn").disabled = !anyLocked();   // nothing to reset -> button greys out
 }
 const labelOf = (arr, val) => { const o = arr.find(x => x.value === val); return o ? o.label : val; };
 function renderSummary(r){
@@ -486,10 +490,9 @@ function init(){
     const s = $("summary"); s.classList.remove("pulse"); void s.offsetWidth; s.classList.add("pulse");
   });
   $("resetBtn").addEventListener("click", ()=>{
-    ["skin","hair","facialHair","expression","clothing","hoodieColor","background","couchColor","pillow"]
-      .forEach(id=>$(id).value=ANY);
+    LOCK_FIELDS.forEach(id=>$(id).value=ANY);
     $("customScene").value = "";
-    rebuildHairOptions(); resolved = {}; render();
+    rebuildHairOptions(); render();   // clears locks only — keeps the current character (no reroll)
   });
   $("generateBtn").addEventListener("click", generate);
 
