@@ -87,6 +87,11 @@
   .minilabel{display:block; color:var(--muted); font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; margin-bottom:5px}
   textarea{resize:vertical; min-height:96px; line-height:1.55; font-size:13.5px; color:var(--muted)}
 
+  .summary{display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 4px; min-height:26px}
+  .chip{font-size:12px; font-weight:600; color:#fde2e2; background:linear-gradient(135deg,#2a0a0a,#1a0606); border:1px solid var(--border-hi); border-radius:999px; padding:4px 10px; white-space:nowrap}
+  .summary.pulse .chip{animation:chippop .45s ease}
+  @keyframes chippop{0%{opacity:.25; transform:translateY(-3px)} 100%{opacity:1; transform:none}}
+
   .status{font-size:13px; margin-top:12px; min-height:18px; color:var(--muted)}
   .status.good{color:var(--green)} .status.bad{color:var(--red-soft)} .status.work{color:var(--gold)}
   #results{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; margin-top:14px}
@@ -143,7 +148,10 @@
     <h2>Generate image</h2>
     <p class="hint">GPT Image 2 via kie.ai · portrait 3:4 by default.</p>
 
-    <div class="grid2">
+    <span class="minilabel">Current character</span>
+    <div id="summary" class="summary"></div>
+
+    <div class="grid2 field-gap">
       <div>
         <span class="minilabel">Aspect ratio</span>
         <select id="aspect">
@@ -347,11 +355,37 @@ function updateLockStyles(){
   ["skin","hair","facialHair","expression","clothing","hoodieColor","background","couchColor","pillow"]
     .forEach(id => $(id).classList.toggle("locked", $(id).value !== ANY));
 }
+const labelOf = (arr, val) => { const o = arr.find(x => x.value === val); return o ? o.label : val; };
+function renderSummary(r){
+  const parts = [
+    SKIN_TONES[r.skin].label,
+    r.hair,
+    labelOf(FACIAL_HAIR, r.facialHair),
+    labelOf(EXPRESSIONS, r.expression),
+  ];
+  let cloth = labelOf(CLOTHING.map(c=>({value:c.id,label:c.label})), r.clothing);
+  if (r.hoodieColor) cloth += " · " + r.hoodieColor;
+  parts.push(cloth);
+  const bg = bgById(r.background);
+  if (bg.type === "indoor"){
+    let b = bg.label.replace(" (indoor)", "");
+    if (r.couchColor && r.couchColor !== "__unspecified__") b += " · " + r.couchColor;
+    parts.push(b);
+    if (r.pillow && r.pillow !== "__none__") parts.push(r.pillow === "__unspecified__" ? "a pillow" : labelOf(PILLOWS, r.pillow));
+  } else if (bg.type === "custom"){
+    parts.push(r.customScene || "custom scene");
+  } else {
+    parts.push(bg.label);
+  }
+  const el = $("summary"); el.innerHTML = "";
+  parts.filter(Boolean).forEach(p => { const c = document.createElement("span"); c.className = "chip"; c.textContent = p; el.append(c); });
+}
 function render(){
   syncConditionalRows();
   updateLockStyles();
   recompute();
   $("prompt").value = buildPrompt(resolved);
+  renderSummary(resolved);
 }
 
 /* ---------- Image generation — calls our own /api (key stays server-side) ---------- */
@@ -444,7 +478,10 @@ function init(){
     }));
   $("customScene").addEventListener("input", render);
 
-  $("randomBtn").addEventListener("click", ()=>{ resolved = {}; render(); });
+  $("randomBtn").addEventListener("click", ()=>{
+    resolved = {}; render();
+    const s = $("summary"); s.classList.remove("pulse"); void s.offsetWidth; s.classList.add("pulse");
+  });
   $("resetBtn").addEventListener("click", ()=>{
     ["skin","hair","facialHair","expression","clothing","hoodieColor","background","couchColor","pillow"]
       .forEach(id=>$(id).value=ANY);
