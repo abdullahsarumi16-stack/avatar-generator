@@ -220,10 +220,11 @@ const EXPRESSIONS = [
   {value:"an expressive, energetic facial expression like he's talking mid-sentence",        label:"Talking mid-sentence"},
 ];
 const CLOTHING = [
-  {id:"white-tee",  label:"White t-shirt",          text:"a white t-shirt",                                   hoodie:false},
-  {id:"black-tee",  label:"Black t-shirt",          text:"a black t-shirt",                                   hoodie:false},
-  {id:"white-long", label:"White long-sleeve tee",  text:"a white long-sleeve t-shirt",                       hoodie:false},
-  {id:"hoodie",     label:"White tee + open hoodie", text:"a white t-shirt under an open {color} zip-up hoodie", hoodie:true},
+  {id:"white-tee",  label:"White t-shirt",                  text:"a white t-shirt",                                    hoodie:false},
+  {id:"black-tee",  label:"Black t-shirt",                  text:"a black t-shirt",                                    hoodie:false},
+  {id:"white-long", label:"White long-sleeve tee",          text:"a white long-sleeve t-shirt",                        hoodie:false},
+  {id:"hoodie",     label:"White tee + open zip-up hoodie", text:"a white t-shirt under an open {color} zip-up hoodie", hoodie:true},
+  {id:"popover",    label:"Popover hoodie",                 text:"a {color} pullover hoodie",                          hoodie:true},
 ];
 const HOODIE_COLORS = [
   {value:"dark green",label:"Dark green"},{value:"black",label:"Black"},
@@ -346,7 +347,9 @@ function buildPrompt(r){
 function syncConditionalRows(){
   const bgVal = $("background").value;
   const indoorSelected = bgVal === ANY || (bgById(bgVal) && bgById(bgVal).type === "indoor");
-  $("hoodieColorRow").classList.toggle("hidden", $("clothing").value !== "hoodie");
+  const cloVal = $("clothing").value;
+  const cloIsHoodie = cloVal !== ANY && !!(CLOTHING.find(c=>c.id===cloVal) || {}).hoodie;
+  $("hoodieColorRow").classList.toggle("hidden", !cloIsHoodie);
   $("couchColorRow").classList.toggle("hidden", bgVal !== "couch");
   $("customSceneRow").classList.toggle("hidden", bgVal !== "custom");
   $("pillowRow").classList.toggle("hidden", !indoorSelected);
