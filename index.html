@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AI Character Generator</title>
+<link rel="stylesheet" href="https://rsms.me/inter/inter.css" />
+<style>
+  /* Theme adapted from ytafortress.org (Niche Finder): near-black + red glow, gold/green accents, Inter */
+  :root{
+    --bg:#0a0a0a; --surface:#141414; --surface-2:#1c1c1c;
+    --border:#262626; --border-hi:#3a1212;
+    --red:#dc2626; --red-soft:#ef4444; --red-glow:rgba(220,38,38,.18);
+    --gold:#ffd166; --green:#4ade80;
+    --fg:#fafafa; --muted:#a3a3a3; --muted-2:#6b6b6b;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; color:var(--fg); min-height:100vh;
+    font:14.5px/1.5 "Inter var","Inter",-apple-system,"Segoe UI",Roboto,system-ui,sans-serif;
+    font-feature-settings:"ss01","cv11"; -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+    background:
+      radial-gradient(1100px 600px at 85% -10%, rgba(220,38,38,.10), transparent 60%),
+      radial-gradient(900px 600px at -10% 110%, rgba(220,38,38,.06), transparent 60%),
+      var(--bg);
+  }
+  header{
+    position:sticky; top:0; z-index:10;
+    backdrop-filter:blur(14px) saturate(1.2); -webkit-backdrop-filter:blur(14px) saturate(1.2);
+    background:rgba(10,10,10,.72); border-bottom:1px solid var(--border); padding:14px 0; margin-bottom:24px;
+  }
+  .hwrap, .wrap{max-width:1080px; margin:0 auto; padding:0 22px}
+  .wrap{padding-bottom:64px}
+  h1{
+    font-size:22px; margin:0; letter-spacing:-.4px; font-weight:800;
+    background:linear-gradient(90deg,#ffffff 0%,#fca5a5 58%,var(--red) 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .titlebar{display:flex; align-items:center; gap:12px}
+  .dot{width:9px; height:9px; border-radius:50%; background:linear-gradient(135deg,var(--red-soft),#991b1b); box-shadow:0 0 14px var(--red-glow)}
+  .sub{color:var(--muted); font-size:13px; margin:4px 0 0}
+
+  .layout{display:grid; grid-template-columns:1fr 1fr; gap:18px}
+  @media (max-width:860px){ .layout{grid-template-columns:1fr} }
+  .card{
+    background:linear-gradient(180deg, rgba(255,255,255,.035), transparent 22%), rgba(24,24,27,.92);
+    border:1px solid rgba(255,255,255,.07); border-radius:var(--radius); padding:18px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.05); opacity:0; transform:translateY(8px); animation:rise .42s ease forwards;
+  }
+  .card:nth-child(2){animation-delay:.06s}
+  @keyframes rise{to{opacity:1; transform:none}}
+  .card h2{font-size:12px; text-transform:uppercase; letter-spacing:.09em; color:var(--muted); margin:0 0 4px; font-weight:700}
+  .card h2 + .hint{margin-top:6px}
+  .hint{color:var(--muted-2); font-size:12.5px; margin:0 0 14px}
+
+  .row{display:grid; grid-template-columns:118px 1fr; align-items:center; gap:12px; margin-bottom:11px}
+  .row label{color:var(--muted); font-size:13px}
+  select, input, textarea{
+    width:100%; background:var(--surface-2); color:var(--fg); border:1px solid var(--border);
+    border-radius:10px; padding:9px 11px; font:inherit; font-size:13.5px; outline:none;
+    transition:border-color .18s, box-shadow .18s;
+  }
+  select:focus, input:focus, textarea:focus{border-color:var(--red-soft); box-shadow:0 0 0 3px var(--red-glow)}
+  select.locked{border-color:var(--red-soft); background:linear-gradient(0deg,rgba(220,38,38,.12),rgba(220,38,38,.12)),var(--surface-2)}
+  .conditional.hidden{display:none}
+
+  .btns{display:flex; gap:10px; flex-wrap:wrap}
+  button{
+    font:inherit; border-radius:10px; padding:10px 16px; font-size:13.5px; font-weight:600; cursor:pointer;
+    color:var(--fg); background:var(--surface-2); border:1px solid var(--border);
+    transition:filter .15s, background .18s, transform .05s, box-shadow .18s;
+  }
+  button:active{transform:translateY(1px)}
+  button:disabled{opacity:.5; cursor:not-allowed}
+  .btn-accent{
+    background:linear-gradient(135deg,var(--red),#991b1b); border:1px solid var(--border-hi); color:#fff;
+    box-shadow:0 1px 0 rgba(255,255,255,.07) inset, 0 6px 18px rgba(220,38,38,.16);
+  }
+  .btn-accent:hover{filter:brightness(1.08); box-shadow:0 6px 22px rgba(220,38,38,.30)}
+  .btn-ghost{background:transparent; color:var(--muted)}
+  .btn-ghost:hover{color:var(--fg); background:var(--surface-2)}
+  .btn-generate{width:100%; padding:14px; font-size:15px; font-weight:700; margin-top:4px}
+
+  .field-gap{margin-top:16px}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .minilabel{display:block; color:var(--muted); font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; margin-bottom:5px}
+  textarea{resize:vertical; min-height:96px; line-height:1.55; font-size:13.5px; color:var(--muted)}
+
+  .status{font-size:13px; margin-top:12px; min-height:18px; color:var(--muted)}
+  .status.good{color:var(--green)} .status.bad{color:var(--red-soft)} .status.work{color:var(--gold)}
+  #results{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; margin-top:14px}
+  .shot{display:flex; flex-direction:column; gap:6px}
+  .shot img{width:100%; border-radius:10px; border:1px solid var(--border)}
+  .shotbtns{display:flex; gap:6px}
+  .shot button, .shot a{flex:1; font-size:12px; font-weight:600; text-align:center; color:var(--muted); text-decoration:none; padding:6px; border:1px solid var(--border); border-radius:8px; background:transparent; cursor:pointer}
+  .shot button:hover, .shot a:hover{color:var(--fg); background:var(--surface-2)}
+
+  details.promptbox{margin-top:16px; border-top:1px solid var(--border); padding-top:14px}
+  details.promptbox summary{cursor:pointer; color:var(--muted); font-size:11.5px; text-transform:uppercase; letter-spacing:.08em; font-weight:700; list-style:none}
+  details.promptbox summary::-webkit-details-marker{display:none}
+  details.promptbox summary::before{content:"▸ "; color:var(--red-soft)}
+  details.promptbox[open] summary::before{content:"▾ "}
+  details.promptbox[open] summary{margin-bottom:10px}
+  .note{font-size:12px; color:var(--muted-2); margin-top:14px; line-height:1.55; border-top:1px solid var(--border); padding-top:12px}
+  .note code{background:var(--surface-2); padding:2px 6px; border-radius:6px; color:var(--gold)}
+</style>
+</head>
+<body>
+<header>
+  <div class="hwrap">
+    <div class="titlebar"><span class="dot"></span><h1>AI Character Generator</h1></div>
+    <p class="sub">Random streamer-intro characters with realistic hair/skin logic, indoor or any custom scene — generated via kie.ai.</p>
+  </div>
+</header>
+
+<main class="wrap">
+<div class="layout">
+  <!-- LEFT: controls -->
+  <section class="card">
+    <h2>Character options</h2>
+    <p class="hint">Leave a field on 🎲 <b>Any</b> to let <b>Randomize</b> choose it. Pick a value to lock it (highlighted).</p>
+
+    <div class="row"><label for="skin">Skin tone</label><select id="skin"></select></div>
+    <div class="row"><label for="hair">Hair</label><select id="hair"></select></div>
+    <div class="row"><label for="facialHair">Facial hair</label><select id="facialHair"></select></div>
+    <div class="row"><label for="expression">Expression</label><select id="expression"></select></div>
+    <div class="row"><label for="clothing">Clothing</label><select id="clothing"></select></div>
+    <div class="row conditional hidden" id="hoodieColorRow"><label for="hoodieColor">Hoodie color</label><select id="hoodieColor"></select></div>
+    <div class="row"><label for="background">Background</label><select id="background"></select></div>
+    <div class="row conditional hidden" id="couchColorRow"><label for="couchColor">Couch color</label><select id="couchColor"></select></div>
+    <div class="row conditional hidden" id="customSceneRow"><label for="customScene">Custom scene</label><input id="customScene" placeholder="e.g. a packed World Cup football stadium" /></div>
+    <div class="row" id="pillowRow"><label for="pillow">Pillow</label><select id="pillow"></select></div>
+
+    <div class="btns field-gap">
+      <button class="btn-accent" id="randomBtn">🎲 Randomize all</button>
+      <button class="btn-ghost" id="resetBtn">Reset locks</button>
+    </div>
+  </section>
+
+  <!-- RIGHT: generate -->
+  <section class="card">
+    <h2>Generate image</h2>
+    <p class="hint">GPT Image 2 via kie.ai · portrait 3:4 by default.</p>
+
+    <div class="grid2">
+      <div>
+        <span class="minilabel">Aspect ratio</span>
+        <select id="aspect">
+          <option value="3:4">3:4 (default)</option>
+          <option value="9:16">9:16 (tall / Shorts)</option>
+          <option value="2:3">2:3</option>
+          <option value="1:1">1:1</option>
+          <option value="4:3">4:3</option>
+          <option value="16:9">16:9</option>
+        </select>
+      </div>
+      <div>
+        <span class="minilabel">Resolution</span>
+        <select id="resolution"><option value="1K">1K</option><option value="2K">2K</option><option value="4K">4K</option></select>
+      </div>
+    </div>
+    <div class="grid2" style="margin-top:10px">
+      <div>
+        <span class="minilabel">Variations</span>
+        <select id="count"><option value="1">1 image</option><option value="2">2 images</option><option value="4">4 images</option></select>
+      </div>
+      <div></div>
+    </div>
+
+    <button class="btn-accent btn-generate field-gap" id="generateBtn">✨ Generate image</button>
+    <div class="status" id="status"></div>
+    <div id="results"></div>
+
+    <details class="promptbox">
+      <summary>Prompt preview (auto-built · editable)</summary>
+      <textarea id="prompt" spellcheck="false"></textarea>
+    </details>
+
+    <p class="note">
+      Your kie.ai key stays <b>server-side</b> in a Vercel function — it's never exposed on this page.
+      Each variation is a separate kie.ai task billed to your account; images take ~10–40s.
+      For local dev, run <code>vercel dev</code> (a plain static server can't reach <code>/api</code>).
+    </p>
+  </section>
+</div>
+</main>
+
+<script>
+/* ---------- Config (single source of truth — edit option lists here) ---------- */
+const ANY = "__any__";
+
+const SKIN_TONES = {
+  black:     { label:"Black",      adj:"Black",
+               hair:["curly black hair","dreads","an Afro","short cropped black hair","cornrows"] },
+  brown:     { label:"Brown",      adj:"brown-skinned",
+               hair:["curly black hair","dark brown hair","short black hair","an Afro"] },          // no dreads
+  white:     { label:"White",      adj:"white",
+               hair:["brown hair","blonde hair","dark brown hair","short light-brown hair"] },
+  eastAsian: { label:"East Asian", adj:"East Asian",
+               hair:["straight black hair","short black hair","dark brown hair"] },
+};
+
+const FACIAL_HAIR = [
+  {value:"a light mustache", label:"Light mustache"},
+  {value:"no facial hair",   label:"No facial hair"},
+  {value:"light stubble",    label:"Light stubble"},
+];
+const EXPRESSIONS = [
+  {value:"an expressive, energetic facial expression",                                       label:"Expressive & energetic"},
+  {value:"an expressive, energetic facial expression like he's laughing mid-conversation",   label:"Laughing mid-conversation"},
+  {value:"an expressive, energetic facial expression like he's talking mid-sentence",        label:"Talking mid-sentence"},
+];
+const CLOTHING = [
+  {id:"white-tee",  label:"White t-shirt",          text:"a white t-shirt",                                   hoodie:false},
+  {id:"black-tee",  label:"Black t-shirt",          text:"a black t-shirt",                                   hoodie:false},
+  {id:"white-long", label:"White long-sleeve tee",  text:"a white long-sleeve t-shirt",                       hoodie:false},
+  {id:"hoodie",     label:"White tee + open hoodie", text:"a white t-shirt under an open {color} zip-up hoodie", hoodie:true},
+];
+const HOODIE_COLORS = [
+  {value:"dark green",label:"Dark green"},{value:"black",label:"Black"},
+  {value:"pink",label:"Pink"},{value:"gray",label:"Gray"},
+];
+
+/* Backgrounds: type "indoor" rotate under 🎲 Any; "scene" are deliberate locations; "custom" = free text.
+   Add new scenes/locations by adding an entry with type:"scene" and a `scene` phrase. */
+const BACKGROUNDS = [
+  {id:"bed",     label:"Bed (indoor)",          type:"indoor", text:"a bed"},
+  {id:"chair",   label:"Single chair (indoor)", type:"indoor", text:"a single chair"},
+  {id:"couch",   label:"Couch (indoor)",        type:"indoor", text:"", couch:true},
+  {id:"stadium", label:"Football stadium",      type:"scene",  scene:"a packed football stadium full of cheering fans under bright floodlights"},
+  {id:"arena",   label:"Basketball arena",      type:"scene",  scene:"a basketball arena seen from courtside, with the crowd in the stands"},
+  {id:"esports", label:"Esports / gaming stage",type:"scene",  scene:"a neon-lit esports tournament stage with big screens"},
+  {id:"street",  label:"City street at night",  type:"scene",  scene:"a neon-lit city street at night"},
+  {id:"studio",  label:"Streamer setup",        type:"scene",  scene:"a streamer's gaming setup with glowing RGB lights and a monitor"},
+  {id:"custom",  label:"Custom scene…",         type:"custom"},
+];
+const COUCH_COLORS = [
+  {value:"light-colored",label:"Light-colored"},{value:"dark-colored",label:"Dark-colored"},
+  {value:"__unspecified__",label:"Not specified"},
+];
+const PILLOWS = [
+  {value:"a patterned pillow",   label:"Patterned pillow"},
+  {value:"a plain-colored pillow",label:"Plain-colored pillow"},
+  {value:"__unspecified__",      label:"Not specified"},
+  {value:"__none__",             label:"No pillow"},
+];
+
+/* ---------- Helpers ---------- */
+const $ = id => document.getElementById(id);
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+const hairsFor = k => SKIN_TONES[k].hair;
+const unionHairs = () => [...new Set(Object.values(SKIN_TONES).flatMap(v=>v.hair))];
+const compatibleSkinsForHair = h => Object.keys(SKIN_TONES).filter(k=>SKIN_TONES[k].hair.includes(h));
+const bgById = id => BACKGROUNDS.find(b=>b.id===id);
+const INDOOR_IDS = BACKGROUNDS.filter(b=>b.type==="indoor").map(b=>b.id);
+
+function fillSelect(sel, items){
+  sel.innerHTML = `<option value="${ANY}">🎲 Any (random)</option>` +
+    items.map(it=>`<option value="${it.value}">${it.label}</option>`).join("");
+}
+function rebuildHairOptions(){
+  const skin = $("skin").value, prev = $("hair").value;
+  const hairs = skin === ANY ? unionHairs() : hairsFor(skin);
+  fillSelect($("hair"), hairs.map(h=>({value:h,label:h})));
+  $("hair").value = hairs.includes(prev) ? prev : ANY;
+}
+
+/* ---------- Resolve locks -> concrete selection (keeps stable values for "Any") ---------- */
+let resolved = {};
+function readLocks(){
+  return {
+    skin:$("skin").value, hair:$("hair").value, facialHair:$("facialHair").value,
+    expression:$("expression").value, clothing:$("clothing").value, hoodieColor:$("hoodieColor").value,
+    background:$("background").value, couchColor:$("couchColor").value, pillow:$("pillow").value,
+  };
+}
+function recompute(){
+  const L = readLocks(), r = resolved;
+
+  // Skin (consider a locked hair when skin is Any)
+  if (L.skin !== ANY) r.skin = L.skin;
+  else if (!r.skin) r.skin = pick(Object.keys(SKIN_TONES));
+  if (L.skin === ANY && L.hair !== ANY && !hairsFor(r.skin).includes(L.hair))
+    r.skin = pick(compatibleSkinsForHair(L.hair));
+
+  // Hair (always valid for the resolved skin)
+  if (L.hair !== ANY && hairsFor(r.skin).includes(L.hair)) r.hair = L.hair;
+  else if (!r.hair || !hairsFor(r.skin).includes(r.hair)) r.hair = pick(hairsFor(r.skin));
+
+  if (L.facialHair !== ANY) r.facialHair = L.facialHair; else if (!r.facialHair) r.facialHair = pick(FACIAL_HAIR).value;
+  if (L.expression !== ANY) r.expression = L.expression; else if (!r.expression) r.expression = pick(EXPRESSIONS).value;
+
+  if (L.clothing !== ANY) r.clothing = L.clothing; else if (!r.clothing) r.clothing = pick(CLOTHING).id;
+  const clo = CLOTHING.find(c=>c.id===r.clothing);
+  if (clo.hoodie){ if (L.hoodieColor !== ANY) r.hoodieColor = L.hoodieColor; else if (!r.hoodieColor) r.hoodieColor = pick(HOODIE_COLORS).value; }
+  else r.hoodieColor = null;
+
+  // Background — 🎲 Any only picks indoor scenes; named scenes/custom are deliberate locks
+  if (L.background !== ANY) r.background = L.background;
+  else if (!r.background || !INDOOR_IDS.includes(r.background)) r.background = pick(INDOOR_IDS);
+  const bg = bgById(r.background);
+  if (bg.couch){ if (L.couchColor !== ANY) r.couchColor = L.couchColor; else if (!r.couchColor) r.couchColor = pick(COUCH_COLORS).value; }
+  else r.couchColor = null;
+  if (bg.type === "indoor"){ if (L.pillow !== ANY) r.pillow = L.pillow; else if (!r.pillow) r.pillow = pick(PILLOWS).value; }
+  else r.pillow = null;
+  r.customScene = $("customScene").value.trim();
+}
+
+/* ---------- Prompt builder ---------- */
+function clothingText(r){
+  const c = CLOTHING.find(x=>x.id===r.clothing);
+  return c.hoodie ? c.text.replace("{color}", r.hoodieColor) : c.text;
+}
+function indoorBgText(r){
+  const b = bgById(r.background);
+  if (!b.couch) return b.text;
+  return r.couchColor === "__unspecified__" ? "a couch" : `a ${r.couchColor} couch`;
+}
+function pillowClause(r){
+  if (!r.pillow || r.pillow === "__none__") return "";
+  const p = r.pillow === "__unspecified__" ? "a pillow" : r.pillow;
+  return ` with ${p} in the background`;
+}
+function buildPrompt(r){
+  const skin = SKIN_TONES[r.skin].adj;
+  const head = `A close-up, selfie-style photo of a young ${skin} man with ${r.hair}, ${r.facialHair} and ${r.expression}. `
+             + `He is wearing ${clothingText(r)}`;
+  const bg = bgById(r.background);
+  if (bg.type === "indoor")
+    return `${head}, sitting on ${indoorBgText(r)}${pillowClause(r)}. Bright, clean indoor lighting.`;
+  const scene = bg.type === "custom" ? (r.customScene || "a plain, out-of-focus backdrop") : bg.scene;
+  return `${head}. The background is ${scene}. Bright, vivid, true-to-life lighting.`;
+}
+
+/* ---------- Render ---------- */
+function syncConditionalRows(){
+  const bgVal = $("background").value;
+  const indoorSelected = bgVal === ANY || (bgById(bgVal) && bgById(bgVal).type === "indoor");
+  $("hoodieColorRow").classList.toggle("hidden", $("clothing").value !== "hoodie");
+  $("couchColorRow").classList.toggle("hidden", bgVal !== "couch");
+  $("customSceneRow").classList.toggle("hidden", bgVal !== "custom");
+  $("pillowRow").classList.toggle("hidden", !indoorSelected);
+}
+function updateLockStyles(){
+  ["skin","hair","facialHair","expression","clothing","hoodieColor","background","couchColor","pillow"]
+    .forEach(id => $(id).classList.toggle("locked", $(id).value !== ANY));
+}
+function render(){
+  syncConditionalRows();
+  updateLockStyles();
+  recompute();
+  $("prompt").value = buildPrompt(resolved);
+}
+
+/* ---------- Image generation — calls our own /api (key stays server-side) ---------- */
+function setStatus(msg, kind=""){ const s=$("status"); s.textContent=msg; s.className="status "+kind; }
+
+async function createTask(prompt, aspect, resolution){
+  const res = await fetch("/api/create", {
+    method:"POST",
+    headers:{ "Content-Type":"application/json" },
+    body: JSON.stringify({ prompt, aspect_ratio:aspect, resolution }),
+  });
+  const j = await res.json().catch(()=>({}));
+  if (!res.ok || !j.taskId) throw new Error(j.error || ("HTTP "+res.status));
+  return j.taskId;
+}
+async function pollTask(taskId){
+  for (let i=0; i<60; i++){                       // ~60 * 2.5s = up to 2.5 min
+    await sleep(2500);
+    const res = await fetch("/api/status?taskId="+encodeURIComponent(taskId));
+    const j = await res.json().catch(()=>({}));
+    if (j.state === "success") return j.urls || [];
+    if (j.state === "fail") throw new Error(j.failMsg || "generation failed");
+  }
+  throw new Error("timed out waiting for result");
+}
+async function downloadImage(url, name){
+  try{
+    const blob = await (await fetch(url)).blob();
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+  }catch(e){ window.open(url, "_blank"); }
+}
+function addResult(url, idx){
+  const wrap = document.createElement("div"); wrap.className = "shot";
+  const img = document.createElement("img"); img.src = url; img.alt = "generated character";
+  const bar = document.createElement("div"); bar.className = "shotbtns";
+  const dl = document.createElement("button"); dl.textContent = "⬇ Download"; dl.onclick = ()=>downloadImage(url, `character-${idx}.png`);
+  const open = document.createElement("a"); open.href = url; open.target = "_blank"; open.rel="noopener"; open.textContent = "Open ↗";
+  bar.append(dl, open); wrap.append(img, bar); $("results").append(wrap);
+}
+
+async function generate(){
+  localStorage.setItem("kie_aspect", $("aspect").value);
+  localStorage.setItem("kie_res", $("resolution").value);
+
+  const prompt = $("prompt").value, aspect = $("aspect").value, resolution = $("resolution").value;
+  const n = parseInt($("count").value, 10);
+  $("generateBtn").disabled = true; $("results").innerHTML = "";
+  setStatus(`Submitting ${n} task${n>1?"s":""}…`, "work");
+  try{
+    const created = await Promise.allSettled(Array.from({length:n}, ()=>createTask(prompt, aspect, resolution)));
+    const ids = created.filter(x=>x.status==="fulfilled").map(x=>x.value);
+    if (!ids.length) throw new Error(created[0].reason ? created[0].reason.message : "could not create task");
+
+    setStatus(`Generating ${ids.length} image${ids.length>1?"s":""} at ${aspect} · ${resolution}… (~10–40s)`, "work");
+    const polled = await Promise.allSettled(ids.map(id=>pollTask(id)));
+    const urls = polled.filter(x=>x.status==="fulfilled").flatMap(x=>x.value);
+    const fails = polled.filter(x=>x.status==="rejected").length;
+
+    urls.forEach((u,i)=>addResult(u, i+1));
+    if (!urls.length) setStatus("No images returned" + (fails?` (${fails} task${fails>1?"s":""} failed)`:"") + ".", "bad");
+    else setStatus(`Done — ${urls.length} image${urls.length>1?"s":""}` + (fails?`, ${fails} failed`:"") + ".", "good");
+  }catch(err){
+    console.error(err);
+    setStatus("Failed: " + err.message, "bad");
+  }finally{ $("generateBtn").disabled = false; }
+}
+
+/* ---------- Init & wiring ---------- */
+function init(){
+  fillSelect($("skin"),       Object.entries(SKIN_TONES).map(([k,v])=>({value:k,label:v.label})));
+  fillSelect($("facialHair"), FACIAL_HAIR);
+  fillSelect($("expression"), EXPRESSIONS);
+  fillSelect($("clothing"),   CLOTHING.map(c=>({value:c.id,label:c.label})));
+  fillSelect($("hoodieColor"),HOODIE_COLORS);
+  fillSelect($("background"), BACKGROUNDS.map(b=>({value:b.id,label:b.label})));
+  fillSelect($("couchColor"), COUCH_COLORS);
+  fillSelect($("pillow"),     PILLOWS);
+  rebuildHairOptions();
+
+  // restore saved generation settings
+  const a  = localStorage.getItem("kie_aspect"); if (a)  $("aspect").value = a;
+  const rr = localStorage.getItem("kie_res");    if (rr) $("resolution").value = rr;
+
+  // listeners
+  ["skin","hair","facialHair","expression","clothing","hoodieColor","background","couchColor","pillow"]
+    .forEach(id => $(id).addEventListener("change", ()=>{
+      if (id==="skin") rebuildHairOptions();
+      render();
+    }));
+  $("customScene").addEventListener("input", render);
+
+  $("randomBtn").addEventListener("click", ()=>{ resolved = {}; render(); });
+  $("resetBtn").addEventListener("click", ()=>{
+    ["skin","hair","facialHair","expression","clothing","hoodieColor","background","couchColor","pillow"]
+      .forEach(id=>$(id).value=ANY);
+    $("customScene").value = "";
+    rebuildHairOptions(); resolved = {}; render();
+  });
+  $("generateBtn").addEventListener("click", generate);
+
+  render(); // initial random valid character
+
+  // file:// can't reach the /api backend — guide the user
+  if (location.protocol === "file:")
+    setStatus("Open the deployed URL (or run  vercel dev  locally) to generate — a file:// page can't reach the /api backend.", "work");
+}
+init();
+</script>
+</body>
+</html>
